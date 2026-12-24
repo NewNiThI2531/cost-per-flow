@@ -3,10 +3,6 @@ import fs from "node:fs";
 import path from "node:path";
 import { Pool } from "@neondatabase/serverless";
 
-/**
- * Deterministic UUID v5-like helper (namespace + key -> valid UUID string)
- * so re-running the import script never creates duplicate rows.
- */
 function detUuid(key) {
   const hash = crypto.createHash("sha256").update(`salaryflow:${key}`).digest("hex");
   return `${hash.slice(0, 8)}-${hash.slice(8, 12)}-4${hash.slice(13, 16)}-a${hash.slice(17, 20)}-${hash.slice(20, 32)}`;
@@ -27,27 +23,29 @@ const ACC = {
 
 const SEASY_PLAN_ID = "ee23044b-6a58-498b-a05f-364e187425fd";
 
-// Exact per-month parameters matching the user's real Excel workbook JSON
+// Exact cell-by-cell numbers from the raw Excel workbook (January  through December)
 const MONTH_SPECS = [
   {
     key: "2027-01",
     bts: [56, 20, 280, "ค่ารถเพิ่มเติม 280"],
     foodMonThu: [0, 0, 0],
     foodOther: [260, 31],
-    room: 2500, fern: 0, supplies: 0, trip: [2900, "4 ศุกร์ × 100 + 5 สุดสัปดาห์ × 500"], shopee: 920, busHome: 300, busName: "ค่ารถกลับ กทม",
+    room: 2500, fern: 0, supplies: 0,
+    trip: [2900, "ศุกร์ 8,15,22,29 (4×100) + สุดสัปดาห์ 5 สัปดาห์ × 500"],
+    shopee: [920, "เพิ่มค่า Cerave เข้ามาแล้ว (430 บวกเพิ่มเป็น 920)"],
+    busHome: 300, busName: "ค่ารถกลับ กทม",
     secondary: [
       ["savings_invest", "ฝาก + กยศ", 700, ACC.ktb, true, ""],
-      ["personal_wants", "กิน (เพิ่ม)", 400, ACC.kkp, false, ""],
+      ["personal_wants", "กิน (เพิ่ม)", 400, ACC.kkp, false, "ไปใส่ใน KKP แยก Pocket"],
       ["installments", "จ่ายบัตรเครดิต KPlus", 660, ACC.kpocket, false, ""],
       ["installments", "เสื้อ Mercedes | KTC", 160, ACC.make, false, ""],
       ["installments", "ค่าช้อปปี้ seasy cash", 900, ACC.make, false, ""],
       ["personal_wants", "iCloud+", 35, ACC.make, false, ""],
-      ["installments", "ของขวัญปีใหม่ (KTC)", 200, ACC.make, false, "ตัดบิล 17 ม.ค. จ่าย 1 ก.พ."],
-      ["personal_wants", "ใช้ที่บ้าน (เอาจากซื้อของใช้)", 200, ACC.kpocket, false, ""],
-      ["personal_wants", "ซื้อ เมาส์", 300, ACC.make, false, ""],
+      ["installments", "ของขวัญปีใหม่ (KTC)", 200, ACC.make, false, "ตัดบิลรอบ 17 ม.ค. ไปจ่าย 1 ก.พ."],
+      ["personal_wants", "ใช้ที่บ้าน", 400, ACC.kpocket, false, "โอนไปไว้ใน KKP ตั้งโอนวันละ 200 7 วัน (26-2)"],
       ["personal_wants", "ค่ารถไปวิ่ง", 240, ACC.make, false, ""],
       ["personal_wants", "สำรองอาทิตย์ละ 200", 800, ACC.make, false, ""],
-      ["installments", "KTC Eveandboy & Adidas", 440, ACC.make, false, "รอจากเงินเดือนอีก 240"],
+      ["installments", "KTC Eveandboy & Adidas", 240, ACC.make, false, "เสื้อ Adidas รอที่ฟ้าอีก 300 มาจ่าย KTC 200 อีก 100 เก็บใส่ใน Make"],
     ],
   },
   {
@@ -55,14 +53,17 @@ const MONTH_SPECS = [
     bts: [56, 20, 280, ""],
     foodMonThu: [0, 0, 0],
     foodOther: [260, 31],
-    room: 3000, fern: 0, supplies: 500, trip: [2400, ""], shopee: 320, busHome: 500, busName: "ค่ารถกลับบ้าน",
+    room: 3000, fern: 0, supplies: 500,
+    trip: [2400, "ศุกร์ 5,12,19,26 + สุดสัปดาห์ 4 สัปดาห์"],
+    shopee: [380, "เพิ่มค่าเมาส์ 60"],
+    busHome: 500, busName: "ค่ารถกลับบ้าน",
     secondary: [
       ["savings_invest", "ฝาก + กยศ", 1000, ACC.ktb, true, ""],
       ["personal_wants", "กิน (เพิ่ม)", 1000, ACC.kkp, false, ""],
       ["installments", "จ่ายบัตรเครดิต", 660, ACC.kpocket, false, ""],
       ["personal_wants", "ใช้ที่บ้าน", 240, ACC.make, false, ""],
-      ["installments", "ค่าช้อปปี้ seasy cash", 860, ACC.make, false, "รวมงวดกดเงินสด 60 บาท", SEASY_PLAN_ID],
-      ["personal_wants", "ซื้อของ", 300, ACC.make, false, ""],
+      ["installments", "ค่าช้อปปี้ seasy cash", 860, ACC.make, false, "จากเดิม 800 เพิ่มเป็น 860 ผ่อน 12 เดือน (1 ก.พ. 70 - 1 ม.ค. 71)", SEASY_PLAN_ID],
+      ["personal_wants", "ซื้อของ", 240, ACC.make, false, ""],
       ["personal_wants", "iCloud+", 35, ACC.make, false, ""],
       ["personal_wants", "เสื้อ Mercedes", 160, ACC.make, false, ""],
       ["personal_wants", "ค่ารถไปวิ่ง", 240, ACC.make, false, ""],
@@ -74,7 +75,10 @@ const MONTH_SPECS = [
     bts: [56, 23, 112, ""],
     foodMonThu: [0, 0, 0],
     foodOther: [260, 28],
-    room: 2500, fern: 500, supplies: 500, trip: [2400, ""], shopee: 320, busHome: 0, busName: "ค่ารถกลับบ้าน",
+    room: 2500, fern: 500, supplies: 500,
+    trip: [2400, "ศุกร์ 5,12,19,26 + สุดสัปดาห์ 4 สัปดาห์"],
+    shopee: [380, "เพิ่มค่าเมาส์ 60"],
+    busHome: 0, busName: "ค่ารถกลับบ้าน",
     secondary: [
       ["savings_invest", "ฝาก", 1000, ACC.ktb, true, ""],
       ["personal_wants", "กิน (เพิ่ม)", 1300, ACC.kkp, false, ""],
@@ -83,7 +87,7 @@ const MONTH_SPECS = [
       ["installments", "ค่าช้อปปี้ seasy cash", 800, ACC.make, false, ""],
       ["personal_wants", "ซื้อของ", 300, ACC.make, false, ""],
       ["personal_wants", "iCloud+", 35, ACC.make, false, ""],
-      ["installments", "กดเงิน SEasy", 60, ACC.make, false, "ผ่อน 12 เดือน", SEASY_PLAN_ID],
+      ["installments", "กดเงิน SEasy", 60, ACC.make, false, "กดมา 5-600 จ่ายงวดแรก 1 ก.พ. 70 ถึง 1 ม.ค. 71", SEASY_PLAN_ID],
       ["personal_wants", "ค่ารถไปวิ่ง", 240, ACC.make, false, ""],
       ["personal_wants", "สำรองอาทิตย์ละ 200", 1000, ACC.make, false, ""],
     ],
@@ -93,7 +97,10 @@ const MONTH_SPECS = [
     bts: [56, 19, 236, ""],
     foodMonThu: [0, 280, 0],
     foodOther: [260, 31],
-    room: 2500, fern: 500, supplies: 500, trip: [2500, ""], shopee: 320, busHome: 0, busName: "ค่ารถกลับบ้าน",
+    room: 2500, fern: 500, supplies: 500,
+    trip: [2500, "ศุกร์ 2,9,16,23,30 (5×100) + สุดสัปดาห์ 4 สัปดาห์ × 500"],
+    shopee: [380, "เพิ่มค่าเมาส์ 60"],
+    busHome: 0, busName: "ค่ารถกลับบ้าน",
     secondary: [
       ["savings_invest", "ฝาก", 1000, ACC.ktb, true, ""],
       ["personal_wants", "กิน (เพิ่ม)", 1000, ACC.kkp, false, ""],
@@ -103,7 +110,7 @@ const MONTH_SPECS = [
       ["personal_wants", "เสื้อ Mercedes", 160, ACC.make, false, ""],
       ["personal_wants", "ซื้อของ", 400, ACC.make, false, ""],
       ["personal_wants", "Youtube Pre.", 170, ACC.make, false, ""],
-      ["installments", "กดเงิน SEasy", 60, ACC.make, false, "", SEASY_PLAN_ID],
+      ["installments", "กดเงิน SEasy", 60, ACC.make, false, "ผ่อน 12 เดือน", SEASY_PLAN_ID],
       ["personal_wants", "ค่ารถไปวิ่ง", 240, ACC.make, false, ""],
       ["personal_wants", "สำรองอาทิตย์ละ 200", 800, ACC.make, false, ""],
     ],
@@ -113,7 +120,10 @@ const MONTH_SPECS = [
     bts: [56, 20, 280, ""],
     foodMonThu: [0, 280, 0],
     foodOther: [260, 30],
-    room: 2500, fern: 500, supplies: 500, trip: [2900, ""], shopee: 340, busHome: 0, busName: "ค่ารถกลับบ้าน",
+    room: 2500, fern: 500, supplies: 500,
+    trip: [2900, "ศุกร์ 7,14,21,28 + สุดสัปดาห์ 5 สัปดาห์"],
+    shopee: [400, "เพิ่มค่าเมาส์ 60"],
+    busHome: 0, busName: "ค่ารถกลับบ้าน",
     secondary: [
       ["savings_invest", "ฝาก", 1000, ACC.ktb, true, ""],
       ["personal_wants", "กิน (เพิ่ม)", 1000, ACC.kkp, false, ""],
@@ -122,7 +132,7 @@ const MONTH_SPECS = [
       ["installments", "ค่าช้อปปี้ seasy cash", 700, ACC.make, false, ""],
       ["personal_wants", "ซื้อของ", 400, ACC.make, false, ""],
       ["personal_wants", "เสื้อ Mercedes", 160, ACC.make, false, ""],
-      ["installments", "กดเงิน SEasy", 60, ACC.make, false, "", SEASY_PLAN_ID],
+      ["installments", "กดเงิน SEasy", 60, ACC.make, false, "ผ่อน 12 เดือน", SEASY_PLAN_ID],
       ["personal_wants", "ค่ารถไปวิ่ง", 240, ACC.make, false, ""],
       ["personal_wants", "สำรองอาทิตย์ละ 200", 800, ACC.make, false, ""],
     ],
@@ -132,7 +142,10 @@ const MONTH_SPECS = [
     bts: [56, 23, 212, ""],
     foodMonThu: [1, 280, 7],
     foodOther: [260, 24],
-    room: 2500, fern: 500, supplies: 500, trip: [2000, ""], shopee: 40, busHome: 0, busName: "ค่ารถกลับบ้าน",
+    room: 2500, fern: 500, supplies: 500,
+    trip: [2000, ""],
+    shopee: [100, "เพิ่มค่าเมาส์ 60"],
+    busHome: 0, busName: "ค่ารถกลับบ้าน",
     secondary: [
       ["savings_invest", "ฝาก (กยศ 750 + ฝาก 250)", 1000, ACC.ktb, true, "กยศ 750 / ฝาก 250"],
       ["personal_wants", "กิน (เพิ่ม)", 1000, ACC.kkp, false, ""],
@@ -141,45 +154,78 @@ const MONTH_SPECS = [
       ["installments", "ค่าช้อปปี้ seasy cash", 700, ACC.make, false, ""],
       ["personal_wants", "เสื้อ Mercedes", 160, ACC.make, false, ""],
       ["personal_wants", "ซื้อของ", 400, ACC.make, false, ""],
-      ["personal_wants", "Youtube Pre.", 0, ACC.make, false, ""],
-      ["installments", "กดเงิน SEasy", 60, ACC.make, false, "", SEASY_PLAN_ID],
+      ["installments", "กดเงิน SEasy", 60, ACC.make, false, "ผ่อน 12 เดือน", SEASY_PLAN_ID],
       ["personal_wants", "ค่ารถไปวิ่ง", 100, ACC.make, false, ""],
       ["personal_wants", "สำรองอาทิตย์ละ 200", 1500, ACC.make, false, ""],
     ],
   },
-  ...["2027-07", "2027-08", "2027-09", "2027-10", "2027-11", "2027-12"].map((key) => {
-    const isJul = key === "2027-07";
-    const hasMercedes = key === "2027-07" || key === "2027-08" || key === "2027-09";
-    const secondary = [
+  {
+    key: "2027-07",
+    bts: [56, 22, 268, ""],
+    foodMonThu: [1, 280, 7],
+    foodOther: [260, 24],
+    room: 2500, fern: 500, supplies: 500,
+    trip: [2000, ""],
+    shopee: [100, "เพิ่มค่าเมาส์ 60"],
+    busHome: 0, busName: "ค่ารถกลับบ้าน",
+    secondary: [
+      ["savings_invest", "ฝาก", 1000, ACC.ktb, true, ""],
+      ["personal_wants", "กิน (เพิ่ม)", 1000, ACC.kkp, false, ""],
+      ["installments", "จ่ายบัตรเครดิต", 140, ACC.kpocket, false, ""],
+      ["personal_wants", "ใช้ที่บ้าน", 500, ACC.make, false, ""],
+      ["installments", "ค่าช้อปปี้ seasy cash", 700, ACC.make, false, ""],
+      ["personal_wants", "เสื้อ Mercedes", 160, ACC.make, false, ""],
+      ["personal_wants", "ซื้อของ", 400, ACC.make, false, ""],
+      ["personal_wants", "Youtube Pre.", 170, ACC.make, false, ""],
+      ["installments", "กดเงิน SEasy", 60, ACC.make, false, "ผ่อน 12 เดือน", SEASY_PLAN_ID],
+      ["personal_wants", "ค่ารถไปวิ่ง", 100, ACC.make, false, ""],
+      ["personal_wants", "สำรองอาทิตย์ละ 200", 1500, ACC.make, false, ""],
+    ],
+  },
+  ...["2027-08", "2027-09"].map((key) => ({
+    key,
+    bts: [56, 22, 268, ""],
+    foodMonThu: [1, 280, 7],
+    foodOther: [260, 24],
+    room: 2500, fern: 500, supplies: 500,
+    trip: [2000, ""],
+    shopee: [100, "เพิ่มค่าเมาส์ 60"],
+    busHome: 0, busName: "ค่ารถกลับบ้าน",
+    secondary: [
       ["savings_invest", "ฝาก", 1000, ACC.ktb, true, ""],
       ["personal_wants", "กิน (เพิ่ม)", 1000, ACC.kkp, false, ""],
       ["installments", "จ่ายบัตรเครดิต", 140, ACC.kpocket, false, ""],
       ["personal_wants", "ใช้ที่บ้าน", 500, ACC.make, false, ""],
       ["installments", "ค่าช้อปปี้ seasy cash", 700, ACC.make, false, ""],
       ["personal_wants", "ซื้อของ", 400, ACC.make, false, ""],
-    ];
-    if (hasMercedes) {
-      secondary.push(["personal_wants", "เสื้อ Mercedes", 160, ACC.make, false, ""]);
-    }
-    if (!isJul ? true : true) {
-      if (key !== "2027-08" && key !== "2027-09") {
-        secondary.push(["personal_wants", "Youtube Pre.", 170, ACC.make, false, ""]);
-      }
-    }
-    secondary.push(
-      ["installments", "กดเงิน SEasy", 60, ACC.make, false, "", SEASY_PLAN_ID],
+      ["personal_wants", "เสื้อ Mercedes", 160, ACC.make, false, ""],
+      ["installments", "กดเงิน SEasy", 60, ACC.make, false, "ผ่อน 12 เดือน", SEASY_PLAN_ID],
       ["personal_wants", "ค่ารถไปวิ่ง", 100, ACC.make, false, ""],
-      ["personal_wants", "สำรองอาทิตย์ละ 200", 1500, ACC.make, false, ""]
-    );
-    return {
-      key,
-      bts: [56, 22, 268, ""],
-      foodMonThu: [1, 280, 7],
-      foodOther: [260, 24],
-      room: 2500, fern: 500, supplies: 500, trip: [2000, ""], shopee: 40, busHome: 0, busName: "ค่ารถกลับบ้าน",
-      secondary,
-    };
-  }),
+      ["personal_wants", "สำรองอาทิตย์ละ 200", 1500, ACC.make, false, ""],
+    ],
+  })),
+  ...["2027-10", "2027-11", "2027-12"].map((key) => ({
+    key,
+    bts: [56, 22, 268, ""],
+    foodMonThu: [1, 280, 7],
+    foodOther: [260, 24],
+    room: 2500, fern: 500, supplies: 500,
+    trip: [2000, ""],
+    shopee: [100, "เพิ่มค่าเมาส์ 60"],
+    busHome: 0, busName: "ค่ารถกลับบ้าน",
+    secondary: [
+      ["savings_invest", "ฝาก", 1000, ACC.ktb, true, ""],
+      ["personal_wants", "กิน (เพิ่ม)", 1000, ACC.kkp, false, ""],
+      ["installments", "จ่ายบัตรเครดิต", 140, ACC.kpocket, false, ""],
+      ["personal_wants", "ใช้ที่บ้าน", 500, ACC.make, false, ""],
+      ["installments", "ค่าช้อปปี้ seasy cash", 700, ACC.make, false, ""],
+      ["personal_wants", "ซื้อของ", 400, ACC.make, false, ""],
+      ["personal_wants", "Youtube Pre.", 170, ACC.make, false, ""],
+      ["installments", "กดเงิน SEasy", 60, ACC.make, false, "ผ่อน 12 เดือน", SEASY_PLAN_ID],
+      ["personal_wants", "ค่ารถไปวิ่ง", 100, ACC.make, false, ""],
+      ["personal_wants", "สำรองอาทิตย์ละ 200", 1500, ACC.make, false, ""],
+    ],
+  })),
 ];
 
 async function main() {
@@ -195,23 +241,22 @@ async function main() {
     await client.query("BEGIN");
 
     const userRes = await client.query(
-      `SELECT id, username, display_name, email FROM users WHERE username = $1 LIMIT 1`,
+      `SELECT id FROM users WHERE username = $1 LIMIT 1`,
       [targetUsername]
     );
     if (userRes.rows.length === 0) {
       throw new Error(`User "${targetUsername}" not found in users table.`);
     }
     const userId = userRes.rows[0].id;
-    console.log(`Importing real 2027 Excel dataset for user: ${targetUsername} (${userId})`);
+    console.log(`Re-importing EXACT raw Excel 2027 dataset for user: ${targetUsername} (${userId})`);
 
-    // Clean existing demo data for this user inside the transaction so no stale 2026 mock rows remain
+    // Replace existing user rows cleanly inside the transaction
     await client.query(`DELETE FROM transactions WHERE user_id = $1`, [userId]);
     await client.query(`DELETE FROM budget_items WHERE user_id = $1`, [userId]);
     await client.query(`DELETE FROM installment_plans WHERE user_id = $1`, [userId]);
     await client.query(`DELETE FROM months WHERE user_id = $1`, [userId]);
     await client.query(`DELETE FROM accounts WHERE user_id = $1`, [userId]);
 
-    // 1. Insert 6 real accounts
     for (const acc of seedMeta.accounts) {
       await client.query(
         `INSERT INTO accounts (id, user_id, name, description, bank, account_number, type, color, is_default_transfer, sort_order, updated_at)
@@ -220,7 +265,6 @@ async function main() {
       );
     }
 
-    // 2. Insert installment_plans
     for (const plan of seedMeta.installment_plans) {
       await client.query(
         `INSERT INTO installment_plans (id, user_id, name, monthly_amount, start_month, total_installments, current_term, merchant, account_id, updated_at)
@@ -229,11 +273,12 @@ async function main() {
       );
     }
 
-    // 3. Insert 12 months + budget_items and compute reconciliation table
-    console.log("\nMonth   | Gross   | PVD | SSO | Transfers | Net    | Diff");
-    console.log("--------|---------|-----|-----|-----------|--------|-----");
+    console.log("\nMonth   | Gross   | PVD | SSO | Transfers | Net    | Excel  | Diff");
+    console.log("--------|---------|-----|-----|-----------|--------|--------|-----");
 
     let totalItems = 0;
+    let allMatched = true;
+
     for (const m of seedMeta.months) {
       const spec = MONTH_SPECS.find((s) => s.key === m.month_key);
       if (!spec) throw new Error(`Missing spec for ${m.month_key}`);
@@ -242,25 +287,15 @@ async function main() {
         `INSERT INTO months (id, user_id, month_key, year, salary, travel_allowance, pvd_enabled, pvd_rate_pct, sso_auto_deduct, sso_rate_pct, sso_cap, cycle_label, notes, schedule_json, checked_accounts_json, updated_at)
          VALUES ($1, $2, $3, $4, $5, $6, $7, $8, true, 5, $9, $10, $11, $12::jsonb, '[]'::jsonb, NOW())`,
         [
-          m.id,
-          userId,
-          m.month_key,
-          m.year,
-          m.salary,
-          m.travel_allowance,
-          m.pvd_enabled,
-          m.pvd_rate_pct,
-          m.sso_auto_deduct,
-          m.cycle_label,
-          m.notes,
-          JSON.stringify(m.schedule_json),
+          m.id, userId, m.month_key, m.year, m.salary, m.travel_allowance,
+          m.pvd_enabled, m.pvd_rate_pct, m.sso_auto_deduct, m.cycle_label,
+          m.notes, JSON.stringify(m.schedule_json),
         ]
       );
 
       const items = [];
       const addItem = (row) => items.push(row);
 
-      // Main items
       addItem({
         id: detUuid(`${m.month_key}:main:bts`),
         kind: "main", category: "living_food", name: "ค่า BTS",
@@ -318,10 +353,9 @@ async function main() {
       addItem({
         id: detUuid(`${m.month_key}:main:shopee`),
         kind: "main", category: "personal_wants", name: "ค่าช็อปปี้",
-        formulaType: "fixed", amount: spec.shopee, unit: spec.shopee, qty: 1, extra: 0,
-        accountId: ACC.make, note: "", isSaving: false, isSso: false, atSource: false, enabled: true, sort: 90,
+        formulaType: "fixed", amount: spec.shopee[0], unit: spec.shopee[0], qty: 1, extra: 0,
+        accountId: ACC.make, note: spec.shopee[1], isSaving: false, isSso: false, atSource: false, enabled: true, sort: 90,
       });
-      // SSO split cleanly: 875 auto-deducted at source + 100 transfer to กรุงไทย
       addItem({
         id: detUuid(`${m.month_key}:main:sso`),
         kind: "secondary", category: "source_deduction", name: "ประกันสังคม (หัก ณ ที่จ่าย)",
@@ -343,7 +377,6 @@ async function main() {
         });
       }
 
-      // Secondary items
       spec.secondary.forEach((sec, idx) => {
         const [category, name, amount, accountId, isSaving, note, planId] = sec;
         addItem({
@@ -378,14 +411,20 @@ async function main() {
 
       const pvd = m.pvd_enabled ? Math.round(m.salary * (m.pvd_rate_pct / 100) * 100) / 100 : 0;
       const net = m.salary - pvd - ssoSum - transferSum;
-      const diff = (transferSum + net + ssoSum + pvd) - m.salary;
+      const excelDiff = net - m.expected_net;
+      if (excelDiff !== 0) allMatched = false;
+
       console.log(
-        `${m.month_key} | ${String(m.salary).padStart(7)} | ${String(pvd).padStart(3)} | ${String(ssoSum).padStart(3)} | ${String(transferSum).padStart(9)} | ${String(net).padStart(6)} | ${diff}`
+        `${m.month_key} | ${String(m.salary).padStart(7)} | ${String(pvd).padStart(3)} | ${String(ssoSum).padStart(3)} | ${String(transferSum).padStart(9)} | ${String(net).padStart(6)} | ${String(m.expected_net).padStart(6)} | ${excelDiff}`
       );
     }
 
+    if (!allMatched) {
+      throw new Error("Reconciliation mismatch against Excel expected net values! Rolling back.");
+    }
+
     await client.query("COMMIT");
-    console.log(`\nDONE: Seeded 6 accounts, 1 installment plan, 12 months, ${totalItems} budget items.`);
+    console.log(`\nDONE: 100% exact match with Excel on all 12 months! Seeded ${totalItems} budget items.`);
   } catch (err) {
     await client.query("ROLLBACK");
     throw err;

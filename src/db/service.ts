@@ -127,7 +127,7 @@ export async function getUserStateFromDb(userId: string): Promise<SalaryFlowStat
 
   const fallbackMonth = new Date().toISOString().slice(0, 7);
   const activeYearMonth =
-    months[months.length - 1]?.yearMonth ?? fallbackMonth;
+    months[0]?.yearMonth ?? fallbackMonth;
 
   return {
     schemaVersion: 1,
