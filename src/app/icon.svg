@@ -1,0 +1,33 @@
+<svg width="64" height="64" viewBox="0 0 64 64" fill="none" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <linearGradient id="sf-bg" x1="0" y1="0" x2="64" y2="64" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#0c1d2c" />
+      <stop offset="36%" stop-color="#133e63" />
+      <stop offset="70%" stop-color="#1c72a3" />
+      <stop offset="100%" stop-color="#583c59" />
+    </linearGradient>
+  </defs>
+
+  <rect width="64" height="64" rx="14" fill="url(#sf-bg)" />
+  <rect
+    x="0.75"
+    y="0.75"
+    width="62.5"
+    height="62.5"
+    rx="13.25"
+    stroke="#ffffff"
+    stroke-opacity="0.16"
+    stroke-width="1.5"
+  />
+
+  <!-- Tier 1: Gross Income -->
+  <rect x="13" y="16" width="38" height="7" rx="3.5" fill="#ffffff" />
+
+  <!-- Tier 2: Transfers + Deductions -->
+  <rect x="13" y="28.5" width="23" height="7" rx="3.5" fill="#63ccf5" />
+  <rect x="39" y="28.5" width="12" height="7" rx="3.5" fill="#e58ca8" />
+
+  <!-- Tier 3: Net Remaining + Remaining Ghost -->
+  <rect x="13" y="41" width="17" height="7" rx="3.5" fill="#7de0be" />
+  <rect x="33" y="41" width="18" height="7" rx="3.5" fill="#ffffff" fill-opacity="0.22" />
+</svg>
