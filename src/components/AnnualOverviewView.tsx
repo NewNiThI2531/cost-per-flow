@@ -100,11 +100,15 @@ export function AnnualOverviewView({
     };
   }, [months, budgetItems]);
 
+  const displayYear = months[0]?.yearMonth.slice(0, 4) ?? "2027";
+
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h1 className="text-lg font-bold text-[#162433]">ภาพรวมทั้งปี 12 เดือน (2026)</h1>
+          <h1 className="text-lg font-bold text-[#162433]">
+            ภาพรวมทั้งปี 12 เดือน ({displayYear})
+          </h1>
           <p className="text-xs text-[#526477]">
             สรุปกระแสเงินสด PVD ประกันสังคม ยอดโอน และคงเหลือสุทธิทุกเดือน คลิกเดือนเพื่อเปิดดูรายละเอียด
           </p>

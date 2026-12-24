@@ -8,6 +8,8 @@ const SESSION_TTL_DAYS = 30;
 
 export interface AuthUser {
   id: string;
+  username: string;
+  displayName: string;
   email: string;
   name: string;
 }
@@ -92,6 +94,8 @@ export async function getSessionUser(): Promise<AuthUser | null> {
     const rows = await db
       .select({
         id: schema.users.id,
+        username: schema.users.username,
+        displayName: schema.users.displayName,
         email: schema.users.email,
         name: schema.users.name,
       })

@@ -20,6 +20,8 @@ export type StorageMode = "local" | "cloud";
 
 export interface SessionUser {
   id: string;
+  username: string;
+  displayName: string;
   email: string;
   name: string;
 }
@@ -60,6 +62,11 @@ interface SalaryFlowStore {
   login: (email: string, password: string) => Promise<void>;
   register: (email: string, password: string, name?: string) => Promise<void>;
   logout: () => Promise<void>;
+  updateProfile: (payload: {
+    displayName?: string;
+    currentPassword?: string;
+    newPassword?: string;
+  }) => Promise<void>;
   migrateToCloud: (jsonOverride?: string) => Promise<MigrationSummary>;
 
   showToast: (message: string, kind?: "success" | "error" | "info") => void;
@@ -109,19 +116,8 @@ export const useSalaryFlowStore = create<SalaryFlowStore>((set, get) => ({
 
       let data: SalaryFlowState;
       if (mode === "cloud") {
+        // Strictly read from Postgres when authenticated — no mock/local fallback
         data = await getPostgresRepository().getState();
-        // If cloud account is brand new (0 months), keep local state visible until user migrates or creates
-        if (data.months.length === 0) {
-          const localSeed = await getLocalRepository().getState();
-          set({
-            state: localSeed,
-            storageMode: "local",
-            cloudConfigured,
-            authUser,
-            isLoading: false,
-          });
-          return;
-        }
       } else {
         data = await getLocalRepository().getState();
       }
@@ -252,11 +248,11 @@ export const useSalaryFlowStore = create<SalaryFlowStore>((set, get) => ({
     get().showToast("รีเซ็ตเป็นข้อมูลตัวอย่าง 12 เดือนแล้ว", "info");
   },
 
-  login: async (email, password) => {
+  login: async (identifier, password) => {
     const res = await fetch("/api/auth/login", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ email, password }),
+      body: JSON.stringify({ username: identifier, password }),
     });
     const payload = (await res.json()) as { user?: SessionUser; error?: string };
     if (!res.ok || !payload.user) {
@@ -288,6 +284,20 @@ export const useSalaryFlowStore = create<SalaryFlowStore>((set, get) => ({
     const localData = await getLocalRepository().getState();
     set({ state: localData });
     get().showToast("ออกจากระบบแล้ว (สลับกลับโหมดในเครื่อง)", "info");
+  },
+
+  updateProfile: async (payload) => {
+    const res = await fetch("/api/auth/profile", {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload),
+    });
+    const data = (await res.json()) as { user?: SessionUser; error?: string };
+    if (!res.ok || !data.user) {
+      throw new Error(data.error ?? "อัปเดตโปรไฟล์ไม่สำเร็จ");
+    }
+    set({ authUser: data.user });
+    get().showToast("อัปเดตข้อมูลผู้ใช้เรียบร้อย", "success");
   },
 
   migrateToCloud: async (jsonOverride) => {

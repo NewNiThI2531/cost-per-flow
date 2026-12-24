@@ -6,6 +6,7 @@ import { getDb, isDatabaseConfigured, schema } from "@/db";
 import { createSession, hashPassword, setSessionCookie } from "@/lib/auth";
 
 const RegisterSchema = z.object({
+  username: z.string().trim().min(3).max(40).optional(),
   email: z.string().email("อีเมลไม่ถูกต้อง"),
   password: z.string().min(8, "รหัสผ่านต้องมีอย่างน้อย 8 ตัวอักษร"),
   name: z.string().trim().min(1, "กรุณาระบุชื่อ").max(80).optional(),
@@ -48,9 +49,14 @@ export async function POST(req: Request) {
   }
 
   const userId = crypto.randomUUID();
-  const name = parsed.data.name ?? email.split("@")[0] ?? "User";
+  const baseUsername = (parsed.data.username ?? email.split("@")[0] ?? "user")
+    .toLowerCase()
+    .replace(/[^a-z0-9._-]/g, "");
+  const name = parsed.data.name ?? baseUsername;
   await db.insert(schema.users).values({
     id: userId,
+    username: baseUsername,
+    displayName: name,
     email,
     name,
     passwordHash: hashPassword(parsed.data.password),
@@ -59,5 +65,8 @@ export async function POST(req: Request) {
   const { token, expiresAt } = await createSession(userId);
   await setSessionCookie(token, expiresAt);
 
-  return NextResponse.json({ user: { id: userId, email, name } }, { status: 201 });
+  return NextResponse.json(
+    { user: { id: userId, username: baseUsername, displayName: name, email, name } },
+    { status: 201 }
+  );
 }

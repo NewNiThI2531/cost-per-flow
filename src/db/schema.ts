@@ -19,6 +19,8 @@ import type { DateRange } from "@/lib/types";
 
 export const users = pgTable("users", {
   id: uuid("id").primaryKey(),
+  username: text("username").notNull().unique(),
+  displayName: text("display_name").notNull().default(""),
   email: text("email").notNull().unique(),
   name: text("name").notNull().default(""),
   passwordHash: text("password_hash").notNull(),

@@ -1,11 +1,12 @@
 import { NextResponse } from "next/server";
-import { eq } from "drizzle-orm";
+import { eq, or } from "drizzle-orm";
 import { z } from "zod";
 import { getDb, isDatabaseConfigured, schema } from "@/db";
 import { createSession, setSessionCookie, verifyPassword } from "@/lib/auth";
 
 const LoginSchema = z.object({
-  email: z.string().email("อีเมลไม่ถูกต้อง"),
+  username: z.string().trim().min(1, "กรุณากรอกชื่อผู้ใช้หรืออีเมล").optional(),
+  email: z.string().trim().min(1).optional(),
   password: z.string().min(1, "กรุณากรอกรหัสผ่าน"),
 });
 
@@ -32,23 +33,45 @@ export async function POST(req: Request) {
     );
   }
 
-  const email = parsed.data.email.toLowerCase();
+  const identifierRaw = (parsed.data.username ?? parsed.data.email ?? "").trim();
+  if (!identifierRaw) {
+    return NextResponse.json({ error: "กรุณากรอกชื่อผู้ใช้หรืออีเมล" }, { status: 400 });
+  }
+
+  const identifierLower = identifierRaw.toLowerCase();
+  const aliasEmail = identifierLower.includes("@")
+    ? identifierLower
+    : `${identifierLower}@salaryflow.local`;
+
   const db = getDb();
   const rows = await db
     .select()
     .from(schema.users)
-    .where(eq(schema.users.email, email))
+    .where(
+      or(
+        eq(schema.users.username, identifierLower),
+        eq(schema.users.email, identifierLower),
+        eq(schema.users.email, aliasEmail),
+        eq(schema.users.name, identifierRaw)
+      )
+    )
     .limit(1);
 
   const user = rows[0];
   if (!user || !verifyPassword(parsed.data.password, user.passwordHash)) {
-    return NextResponse.json({ error: "อีเมลหรือรหัสผ่านไม่ถูกต้อง" }, { status: 401 });
+    return NextResponse.json({ error: "ชื่อผู้ใช้หรือรหัสผ่านไม่ถูกต้อง" }, { status: 401 });
   }
 
   const { token, expiresAt } = await createSession(user.id);
   await setSessionCookie(token, expiresAt);
 
   return NextResponse.json({
-    user: { id: user.id, email: user.email, name: user.name },
+    user: {
+      id: user.id,
+      username: user.username,
+      displayName: user.displayName || user.name || user.username,
+      email: user.email,
+      name: user.name,
+    },
   });
 }
