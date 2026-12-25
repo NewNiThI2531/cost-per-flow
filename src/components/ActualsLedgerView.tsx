@@ -215,19 +215,19 @@ export function ActualsLedgerView({
         </div>
       </Card>
 
-      {/* Filter + Table */}
+      {/* Filter + Responsive Mobile Cards / Tablet+Desktop Table */}
       <Card className="overflow-hidden">
-        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#d2dbe3] bg-white px-4 py-2.5">
-          <div className="relative flex-1 min-w-[200px] max-w-sm">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-[#d2dbe3] bg-white px-3.5 sm:px-4 py-2.5">
+          <div className="relative flex-1 sm:max-w-sm">
             <Search className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-[#64778a]" />
             <Input
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               placeholder="ค้นหาชื่อรายการหรือหมายเหตุ..."
-              className="pl-8 h-8 text-xs"
+              className="pl-8 h-9 sm:h-8 text-xs"
             />
           </div>
-          <div className="flex items-center gap-1">
+          <div className="flex items-center gap-1 overflow-x-auto no-scrollbar">
             {(
               [
                 { id: "all", label: "ทั้งหมด" },
@@ -241,7 +241,7 @@ export function ActualsLedgerView({
                 type="button"
                 onClick={() => setTypeFilter(opt.id)}
                 className={cn(
-                  "rounded-[3px] px-2.5 py-1 text-xs font-medium cursor-pointer border transition-colors",
+                  "flex-1 sm:flex-initial min-h-[34px] sm:min-h-0 rounded-[4px] px-2.5 py-1 text-xs font-medium whitespace-nowrap cursor-pointer border transition-colors",
                   typeFilter === opt.id
                     ? "bg-[#133e63] text-white border-[#133e63]"
                     : "bg-[#e9eef3] text-[#415569] border-[#cdd7e1] hover:bg-white"
@@ -253,7 +253,87 @@ export function ActualsLedgerView({
           </div>
         </div>
 
-        <div className="overflow-x-auto">
+        {/* Mobile Touch Cards (iPhone 13 & Samsung S26 FE: < md) */}
+        <div className="md:hidden divide-y divide-[#dde4ec] bg-[#f1f4f7]">
+          {filtered.length === 0 ? (
+            <div className="px-4 py-8 text-center text-xs text-[#64778a]">
+              ไม่พบรายการที่บันทึกจริงในเดือนนี้
+            </div>
+          ) : (
+            filtered.map((tx) => {
+              const acc = tx.accountId ? accountMap.get(tx.accountId) : null;
+              return (
+                <div key={tx.id} className="px-3.5 py-3 flex items-start justify-between gap-3 bg-[#f1f4f7]">
+                  <div className="flex items-start gap-2.5 min-w-0">
+                    <span
+                      className={cn(
+                        "mt-0.5 inline-flex h-7 w-7 items-center justify-center rounded-[4px] shrink-0",
+                        tx.type === "income"
+                          ? "bg-[#e0f2ec] text-[#1b634b]"
+                          : tx.type === "transfer"
+                            ? "bg-[#e1f0f8] text-[#1b7fb3]"
+                            : "bg-[#f5e6eb] text-[#b55d78]"
+                      )}
+                    >
+                      {tx.type === "income" ? (
+                        <ArrowDownLeft className="h-3.5 w-3.5" />
+                      ) : tx.type === "transfer" ? (
+                        <ArrowRightLeft className="h-3.5 w-3.5" />
+                      ) : (
+                        <ArrowUpRight className="h-3.5 w-3.5" />
+                      )}
+                    </span>
+                    <div className="min-w-0">
+                      <p className="text-sm font-medium text-[#162433] truncate">{tx.title}</p>
+                      <p className="text-[11px] text-[#526477] mt-0.5 truncate">
+                        {tx.date} · {CATEGORY_META[tx.group].label}
+                        {acc ? ` · ${acc.name}` : ""}
+                      </p>
+                      {tx.note && (
+                        <p className="text-[11px] text-[#64778a] truncate mt-0.5">{tx.note}</p>
+                      )}
+                    </div>
+                  </div>
+                  <div className="flex flex-col items-end gap-1.5 shrink-0">
+                    <span
+                      className={cn(
+                        "text-sm font-bold tabular-nums",
+                        tx.type === "income"
+                          ? "text-[#1b634b]"
+                          : tx.type === "transfer"
+                            ? "text-[#133e63]"
+                            : "text-[#8e4159]"
+                      )}
+                    >
+                      {tx.type === "income" ? "+" : "-"}
+                      {formatTHB(tx.amount)}
+                    </span>
+                    <div className="flex items-center gap-1">
+                      <button
+                        type="button"
+                        onClick={() => openEdit(tx)}
+                        className="flex h-8 w-8 items-center justify-center rounded-[4px] border border-[#cdd7e1] bg-white text-[#415569] active:bg-[#e9eef3] cursor-pointer"
+                        aria-label={`แก้ไข ${tx.title}`}
+                      >
+                        <Edit3 className="h-3.5 w-3.5" />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => void onDeleteTx(tx.id)}
+                        className="flex h-8 w-8 items-center justify-center rounded-[4px] border border-[#e3c6d0] bg-white text-[#8e4159] active:bg-[#f5e6eb] cursor-pointer"
+                        aria-label={`ลบ ${tx.title}`}
+                      >
+                        <Trash2 className="h-3.5 w-3.5" />
+                      </button>
+                    </div>
+                  </div>
+                </div>
+              );
+            })
+          )}
+        </div>
+
+        <div className="hidden md:block overflow-x-auto">
           <table className="w-full text-sm">
             <thead className="bg-[#e9eef3] text-left text-[11px] font-semibold text-[#526477] border-b border-[#d2dbe3]">
               <tr>

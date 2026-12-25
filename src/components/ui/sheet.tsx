@@ -30,7 +30,7 @@ export function SheetContent({
         )}
         {...props}
       >
-        <div className="flex items-start justify-between border-b border-[#d2dbe3] bg-white px-5 py-4">
+        <div className="flex items-start justify-between border-b border-[#d2dbe3] bg-white px-4 sm:px-5 py-3.5 sm:py-4">
           <div className="min-w-0 pr-3">
             <DialogPrimitive.Title className="text-base font-semibold text-[#162433] truncate">
               {title}
@@ -42,13 +42,15 @@ export function SheetContent({
             ) : null}
           </div>
           <DialogPrimitive.Close
-            className="rounded-[3px] p-1 text-[#526477] hover:bg-[#e9eef3] hover:text-[#162433] cursor-pointer"
+            className="flex h-9 w-9 sm:h-7 sm:w-7 items-center justify-center rounded-[4px] text-[#526477] hover:bg-[#e9eef3] hover:text-[#162433] cursor-pointer shrink-0"
             aria-label="ปิด"
           >
-            <X className="h-4 w-4" />
+            <X className="h-4.5 w-4.5 sm:h-4 sm:w-4" />
           </DialogPrimitive.Close>
         </div>
-        <div className="flex-1 overflow-y-auto px-5 py-4">{children}</div>
+        <div className="flex-1 overflow-y-auto px-4 sm:px-5 py-4 pb-[calc(1.25rem+env(safe-area-inset-bottom))]">
+          {children}
+        </div>
       </DialogPrimitive.Content>
     </DialogPrimitive.Portal>
   );

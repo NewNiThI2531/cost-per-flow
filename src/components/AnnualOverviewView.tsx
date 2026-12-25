@@ -172,7 +172,7 @@ export function AnnualOverviewView({
           <h2 className="text-sm font-semibold text-[#162433] mb-3">
             การจัดสรรกระแสเงินสดรายเดือน (Stacked Bar)
           </h2>
-          <div className="h-[300px] w-full">
+          <div className="h-[240px] sm:h-[300px] w-full">
             <ResponsiveContainer width="100%" height="100%">
               <BarChart data={yearly.chartData} margin={{ top: 8, right: 12, left: 0, bottom: 0 }}>
                 <CartesianGrid strokeDasharray="3 3" stroke="#d5dee7" />
@@ -228,13 +228,70 @@ export function AnnualOverviewView({
         </Card>
       </div>
 
-      {/* 12-Month Matrix Table */}
+      {/* 12-Month Matrix: Mobile Cards (< md) + Tablet/Desktop Table (md+) */}
       <Card className="overflow-hidden">
-        <div className="border-b border-[#d2dbe3] bg-white px-4 py-2.5 flex items-center justify-between">
+        <div className="border-b border-[#d2dbe3] bg-white px-4 py-2.5 flex items-center justify-between gap-2">
           <h2 className="text-sm font-semibold text-[#162433]">ตารางสรุปทั้ง 12 เดือน</h2>
-          <span className="text-[11px] text-[#526477]">คลิกแถวเพื่อสลับไปยังแผนรายเดือน</span>
+          <span className="text-[11px] text-[#526477] hidden sm:inline">
+            คลิกแถวเพื่อสลับไปยังแผนรายเดือน
+          </span>
         </div>
-        <div className="overflow-x-auto">
+
+        {/* Mobile Month Cards (iPhone 13 & Samsung S26 FE) */}
+        <div className="md:hidden divide-y divide-[#dde4ec] bg-[#f1f4f7]">
+          {yearly.rows.map((r) => {
+            const isActive = r.month.yearMonth === activeYearMonth;
+            return (
+              <button
+                key={r.month.id}
+                type="button"
+                onClick={() => onSelectMonth(r.month.yearMonth)}
+                className={cn(
+                  "w-full text-left px-3.5 py-3 space-y-2 transition-colors active:bg-white cursor-pointer",
+                  isActive && "bg-[#e1f0f8]/80"
+                )}
+              >
+                <div className="flex items-center justify-between gap-2">
+                  <div className="flex items-center gap-1.5 min-w-0">
+                    <span className="text-sm font-semibold text-[#162433] truncate">
+                      {formatMonthLabel(r.month.yearMonth, "long")}
+                    </span>
+                    {r.month.extraIncome > 0 && <Badge variant="rose">+เสริม</Badge>}
+                    {r.installmentCount > 0 && (
+                      <Badge variant="warning">ผ่อน {r.installmentCount}</Badge>
+                    )}
+                  </div>
+                  <div className="flex items-center gap-1.5 shrink-0">
+                    <span className="text-sm font-bold tabular-nums text-[#133e63]">
+                      {formatTHB(r.calc.net)}
+                    </span>
+                    {r.calc.invariantValid ? (
+                      <ShieldCheck className="h-4 w-4 text-[#1b634b]" />
+                    ) : (
+                      <AlertTriangle className="h-4 w-4 text-[#b55d78]" />
+                    )}
+                  </div>
+                </div>
+                <div className="grid grid-cols-3 gap-2 text-[11px] tabular-nums">
+                  <div className="rounded-[4px] bg-white/80 px-2 py-1 border border-[#dde4ec]">
+                    <p className="text-[10px] text-[#64778a]">รายได้รวม</p>
+                    <p className="font-semibold text-[#162433]">{formatTHB(r.calc.grossIncome)}</p>
+                  </div>
+                  <div className="rounded-[4px] bg-white/80 px-2 py-1 border border-[#dde4ec]">
+                    <p className="text-[10px] text-[#64778a]">หักก่อนเข้า</p>
+                    <p className="font-semibold text-[#583c59]">{formatTHB(r.deductions)}</p>
+                  </div>
+                  <div className="rounded-[4px] bg-white/80 px-2 py-1 border border-[#dde4ec]">
+                    <p className="text-[10px] text-[#64778a]">โอนจัดสรร</p>
+                    <p className="font-semibold text-[#1b7fb3]">{formatTHB(r.calc.transfers)}</p>
+                  </div>
+                </div>
+              </button>
+            );
+          })}
+        </div>
+
+        <div className="hidden md:block overflow-x-auto">
           <table className="w-full text-xs">
             <thead className="bg-[#e9eef3] text-left text-[11px] font-semibold text-[#526477] border-b border-[#d2dbe3]">
               <tr>

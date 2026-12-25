@@ -107,8 +107,8 @@ export function MonthlyPlanView({
   return (
     <div className="space-y-4">
       {/* Hero Summary Card (8px radius, exact Ocean→Rose gradient) */}
-      <section className="hero-gradient rounded-[8px] border border-[#0c1d2c]/25 p-5 text-white shadow-sm">
-        <div className="flex flex-wrap items-start justify-between gap-4">
+      <section className="hero-gradient rounded-[8px] border border-[#0c1d2c]/25 p-4 sm:p-5 text-white shadow-sm">
+        <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-3 sm:gap-4">
           <div className="space-y-1">
             <div className="flex flex-wrap items-center gap-2">
               <span className="rounded-[3px] bg-white/15 px-2 py-0.5 text-[11px] font-medium tracking-wide uppercase">
@@ -129,8 +129,8 @@ export function MonthlyPlanView({
             <p className="text-xs text-white/75 pt-1">
               คงเหลือสุทธิหลังจัดสรร (Net Remaining)
             </p>
-            <div className="flex flex-wrap items-baseline gap-3">
-              <h1 className="text-3xl sm:text-4xl font-bold tracking-tight tabular-nums">
+            <div className="flex flex-wrap items-baseline gap-2 sm:gap-3">
+              <h1 className="text-2xl sm:text-4xl font-bold tracking-tight tabular-nums">
                 {formatTHB(calc.net)}
               </h1>
               <span className="text-xs text-white/75 tabular-nums">
@@ -140,11 +140,11 @@ export function MonthlyPlanView({
             </div>
           </div>
 
-          <div className="flex items-center gap-2">
+          <div className="grid grid-cols-2 sm:flex items-center gap-2 w-full sm:w-auto">
             <Button
               variant="secondary"
               size="sm"
-              className="bg-white/15 text-white border-white/25 hover:bg-white/25"
+              className="h-10 sm:h-8 bg-white/15 text-white border-white/25 hover:bg-white/25 justify-center"
               onClick={() => setMonthDrawerOpen(true)}
             >
               <Settings2 className="h-3.5 w-3.5" />
@@ -152,7 +152,7 @@ export function MonthlyPlanView({
             </Button>
             <Button
               size="sm"
-              className="bg-white text-[#133e63] border-white hover:bg-[#e6ebf0]"
+              className="h-10 sm:h-8 bg-white text-[#133e63] border-white hover:bg-[#e6ebf0] justify-center"
               onClick={() => openAdd("fixed_bills")}
             >
               <Plus className="h-3.5 w-3.5" />
@@ -162,7 +162,7 @@ export function MonthlyPlanView({
         </div>
 
         {/* Waterfall metrics grid */}
-        <div className="mt-5 grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-6">
+        <div className="mt-4 sm:mt-5 grid grid-cols-2 gap-2 md:grid-cols-3 lg:grid-cols-6">
           {[
             { label: "รายได้รวม", val: calc.grossIncome, sub: "Gross Income" },
             { label: `PVD (${calc.pvdRatePct}%)`, val: calc.pvd, sub: "กองทุนสำรองฯ" },
