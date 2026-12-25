@@ -1,8 +1,11 @@
 import { NextResponse } from "next/server";
+import { z } from "zod";
 import { isDatabaseConfigured } from "@/db";
 import { deleteTransactionInDb, upsertTransactionInDb } from "@/db/service";
 import { getSessionUser } from "@/lib/auth";
 import { TransactionSchema } from "@/lib/types";
+
+const UuidSchema = z.string().uuid();
 
 export async function PUT(req: Request) {
   if (!isDatabaseConfigured()) {
@@ -31,9 +34,10 @@ export async function DELETE(req: Request) {
   }
   const url = new URL(req.url);
   const id = url.searchParams.get("id");
-  if (!id) {
-    return NextResponse.json({ error: "Missing id query parameter" }, { status: 400 });
+  const validId = UuidSchema.safeParse(id);
+  if (!validId.success) {
+    return NextResponse.json({ error: "Invalid id parameter" }, { status: 400 });
   }
-  await deleteTransactionInDb(user.id, id);
+  await deleteTransactionInDb(user.id, validId.data);
   return NextResponse.json({ ok: true });
 }

@@ -1,8 +1,15 @@
 import { NextResponse } from "next/server";
-import { eq } from "drizzle-orm";
+import { and, eq, ne } from "drizzle-orm";
 import { z } from "zod";
+import { cookies } from "next/headers";
 import { getDb, isDatabaseConfigured, schema } from "@/db";
-import { getSessionUser, hashPassword, verifyPassword } from "@/lib/auth";
+import {
+  getSessionUser,
+  hashPassword,
+  hashSessionToken,
+  SESSION_COOKIE_NAME,
+  verifyPassword,
+} from "@/lib/auth";
 
 const UpdateProfileSchema = z.object({
   displayName: z.string().trim().min(1, "กรุณาระบุชื่อแสดงผล").max(80).optional(),
@@ -81,6 +88,23 @@ export async function PATCH(req: Request) {
       email: schema.users.email,
       name: schema.users.name,
     });
+
+  // Revoke other active sessions after password change
+  if (parsed.data.newPassword) {
+    const jar = await cookies();
+    const rawToken = jar.get(SESSION_COOKIE_NAME)?.value;
+    if (rawToken) {
+      const currentHash = hashSessionToken(rawToken);
+      await db
+        .delete(schema.authSessions)
+        .where(
+          and(
+            eq(schema.authSessions.userId, sessionUser.id),
+            ne(schema.authSessions.tokenHash, currentHash)
+          )
+        );
+    }
+  }
 
   return NextResponse.json({ user: updated });
 }

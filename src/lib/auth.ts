@@ -15,7 +15,12 @@ export interface AuthUser {
 }
 
 function getAuthSecret(): string {
-  return process.env.AUTH_SECRET?.trim() || "dev-only-salaryflow-secret-change-in-production";
+  const secret = process.env.AUTH_SECRET?.trim();
+  if (secret && secret.length >= 16) return secret;
+  if (process.env.NODE_ENV === "production") {
+    throw new Error("AUTH_SECRET must be set to a strong random string (>= 16 chars) in production.");
+  }
+  return "dev-only-salaryflow-secret-change-in-production";
 }
 
 export function hashPassword(password: string): string {

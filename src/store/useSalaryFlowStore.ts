@@ -77,6 +77,9 @@ function activeRepo(mode: StorageMode) {
   return getBudgetRepository(mode);
 }
 
+const toggleSyncQueue = new Map<string, Promise<void>>();
+const toggleSeq = new Map<string, number>();
+
 export const useSalaryFlowStore = create<SalaryFlowStore>((set, get) => ({
   state: null,
   activeTab: "plan",
@@ -166,27 +169,64 @@ export const useSalaryFlowStore = create<SalaryFlowStore>((set, get) => ({
   },
 
   saveMonth: async (month) => {
-    const repo = activeRepo(get().storageMode);
-    await repo.saveMonth(month);
-    const refreshed = await repo.getState();
-    set({ state: refreshed });
-    get().showToast("บันทึกแผนเดือนนี้เรียบร้อย", "success");
+    const prev = get().state;
+    if (!prev) return;
+    // Optimistic update (0ms UI feedback, 1 round-trip instead of 2)
+    const idx = prev.months.findIndex(
+      (m) => m.id === month.id || m.yearMonth === month.yearMonth
+    );
+    const nextMonths = [...prev.months];
+    if (idx >= 0) nextMonths[idx] = month;
+    else {
+      nextMonths.push(month);
+      nextMonths.sort((a, b) => a.yearMonth.localeCompare(b.yearMonth));
+    }
+    set({ state: { ...prev, months: nextMonths, activeYearMonth: month.yearMonth } });
+    try {
+      await activeRepo(get().storageMode).saveMonth(month);
+      get().showToast("บันทึกแผนเดือนนี้เรียบร้อย", "success");
+    } catch (err) {
+      set({ state: prev });
+      get().showToast(err instanceof Error ? err.message : "บันทึกแผนไม่สำเร็จ", "error");
+    }
   },
 
   upsertBudgetItem: async (item) => {
-    const repo = activeRepo(get().storageMode);
-    await repo.upsertBudgetItem(item);
-    const refreshed = await repo.getState();
-    set({ state: refreshed });
-    get().showToast(`บันทึก "${item.name}" แล้ว`, "success");
+    const prev = get().state;
+    if (!prev) return;
+    const idx = prev.budgetItems.findIndex((i) => i.id === item.id);
+    const nextItems = [...prev.budgetItems];
+    if (idx >= 0) nextItems[idx] = item;
+    else nextItems.push(item);
+    set({ state: { ...prev, budgetItems: nextItems } });
+    try {
+      await activeRepo(get().storageMode).upsertBudgetItem(item);
+      get().showToast(`บันทึก "${item.name}" แล้ว`, "success");
+    } catch (err) {
+      set({ state: prev });
+      get().showToast(err instanceof Error ? err.message : "บันทึกรายการไม่สำเร็จ", "error");
+    }
   },
 
   deleteBudgetItem: async (itemId) => {
-    const repo = activeRepo(get().storageMode);
-    await repo.deleteBudgetItem(itemId);
-    const refreshed = await repo.getState();
-    set({ state: refreshed });
-    get().showToast("ลบรายการเรียบร้อย", "info");
+    const prev = get().state;
+    if (!prev) return;
+    set({
+      state: {
+        ...prev,
+        budgetItems: prev.budgetItems.filter((i) => i.id !== itemId),
+        transactions: prev.transactions.map((t) =>
+          t.budgetItemId === itemId ? { ...t, budgetItemId: null } : t
+        ),
+      },
+    });
+    try {
+      await activeRepo(get().storageMode).deleteBudgetItem(itemId);
+      get().showToast("ลบรายการเรียบร้อย", "info");
+    } catch (err) {
+      set({ state: prev });
+      get().showToast(err instanceof Error ? err.message : "ลบรายการไม่สำเร็จ", "error");
+    }
   },
 
   toggleItemTransferred: async (itemId) => {
@@ -194,39 +234,125 @@ export const useSalaryFlowStore = create<SalaryFlowStore>((set, get) => ({
     if (!state) return;
     const found = state.budgetItems.find((i) => i.id === itemId);
     if (!found) return;
+
     const nextTransferred = !found.isTransferred;
-    const repo = activeRepo(storageMode);
-    await repo.upsertBudgetItem({
-      ...found,
-      isTransferred: nextTransferred,
-      transferredAt: nextTransferred ? new Date().toISOString() : null,
+    const nextTransferredAt = nextTransferred ? new Date().toISOString() : null;
+    const previousItem = found;
+    const seq = (toggleSeq.get(itemId) ?? 0) + 1;
+    toggleSeq.set(itemId, seq);
+
+    // 1. Update UI INSTANTLY (0ms)
+    set({
+      state: {
+        ...state,
+        budgetItems: state.budgetItems.map((i) =>
+          i.id === itemId
+            ? { ...i, isTransferred: nextTransferred, transferredAt: nextTransferredAt }
+            : i
+        ),
+      },
     });
-    const refreshed = await repo.getState();
-    set({ state: refreshed });
+
+    // 2. Serialize per-item network sync so rapid double-clicks never race out-of-order
+    const prevTask = toggleSyncQueue.get(itemId) ?? Promise.resolve();
+    const syncTask = prevTask
+      .catch(() => {})
+      .then(async () => {
+        if (storageMode === "cloud") {
+          const res = await fetch("/api/budget-items", {
+            method: "PATCH",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ id: itemId, isTransferred: nextTransferred }),
+          });
+          if (!res.ok) {
+            throw new Error("อัปเดตสถานะโอนไม่สำเร็จ");
+          }
+        } else {
+          await getLocalRepository().upsertBudgetItem({
+            ...found,
+            isTransferred: nextTransferred,
+            transferredAt: nextTransferredAt,
+          });
+        }
+      });
+
+    toggleSyncQueue.set(itemId, syncTask);
+
+    try {
+      await syncTask;
+    } catch (err) {
+      // Roll back only if this is still the latest click for this item
+      if (toggleSeq.get(itemId) === seq) {
+        const current = get().state;
+        if (current) {
+          set({
+            state: {
+              ...current,
+              budgetItems: current.budgetItems.map((i) =>
+                i.id === itemId ? previousItem : i
+              ),
+            },
+          });
+        }
+        get().showToast(err instanceof Error ? err.message : "อัปเดตสถานะโอนไม่สำเร็จ", "error");
+      }
+    }
   },
 
   upsertTransaction: async (tx) => {
-    const repo = activeRepo(get().storageMode);
-    await repo.upsertTransaction(tx);
-    const refreshed = await repo.getState();
-    set({ state: refreshed });
-    get().showToast(`บันทึกรายการ "${tx.title}" แล้ว`, "success");
+    const prev = get().state;
+    if (!prev) return;
+    const idx = prev.transactions.findIndex((t) => t.id === tx.id);
+    const nextTxs = [...prev.transactions];
+    if (idx >= 0) nextTxs[idx] = tx;
+    else nextTxs.push(tx);
+    nextTxs.sort((a, b) => b.date.localeCompare(a.date));
+    set({ state: { ...prev, transactions: nextTxs } });
+    try {
+      await activeRepo(get().storageMode).upsertTransaction(tx);
+      get().showToast(`บันทึกรายการ "${tx.title}" แล้ว`, "success");
+    } catch (err) {
+      set({ state: prev });
+      get().showToast(err instanceof Error ? err.message : "บันทึกรายการไม่สำเร็จ", "error");
+    }
   },
 
   deleteTransaction: async (txId) => {
-    const repo = activeRepo(get().storageMode);
-    await repo.deleteTransaction(txId);
-    const refreshed = await repo.getState();
-    set({ state: refreshed });
-    get().showToast("ลบรายการบันทึกจริงแล้ว", "info");
+    const prev = get().state;
+    if (!prev) return;
+    set({
+      state: {
+        ...prev,
+        transactions: prev.transactions.filter((t) => t.id !== txId),
+      },
+    });
+    try {
+      await activeRepo(get().storageMode).deleteTransaction(txId);
+      get().showToast("ลบรายการบันทึกจริงแล้ว", "info");
+    } catch (err) {
+      set({ state: prev });
+      get().showToast(err instanceof Error ? err.message : "ลบรายการไม่สำเร็จ", "error");
+    }
   },
 
   upsertAccount: async (account) => {
-    const repo = activeRepo(get().storageMode);
-    await repo.upsertAccount(account);
-    const refreshed = await repo.getState();
-    set({ state: refreshed });
-    get().showToast(`บันทึกบัญชี "${account.name}" แล้ว`, "success");
+    const prev = get().state;
+    if (!prev) return;
+    const idx = prev.accounts.findIndex((a) => a.id === account.id);
+    const nextAccs = [...prev.accounts];
+    if (idx >= 0) nextAccs[idx] = account;
+    else {
+      nextAccs.push(account);
+      nextAccs.sort((a, b) => a.sortOrder - b.sortOrder);
+    }
+    set({ state: { ...prev, accounts: nextAccs } });
+    try {
+      await activeRepo(get().storageMode).upsertAccount(account);
+      get().showToast(`บันทึกบัญชี "${account.name}" แล้ว`, "success");
+    } catch (err) {
+      set({ state: prev });
+      get().showToast(err instanceof Error ? err.message : "บันทึกบัญชีไม่สำเร็จ", "error");
+    }
   },
 
   exportJson: async () => {

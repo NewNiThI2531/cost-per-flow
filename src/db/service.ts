@@ -206,6 +206,7 @@ export async function upsertAccountInDb(userId: string, account: Account): Promi
     })
     .onConflictDoUpdate({
       target: schema.accounts.id,
+      setWhere: eq(schema.accounts.userId, userId),
       set: {
         name: account.name,
         description: account.note,
@@ -253,6 +254,7 @@ export async function upsertBudgetItemInDb(userId: string, item: BudgetItem): Pr
       })
       .onConflictDoUpdate({
         target: schema.installmentPlans.id,
+        setWhere: eq(schema.installmentPlans.userId, userId),
         set: {
           name: item.name,
           monthlyAmount: item.fixedAmount,
@@ -301,6 +303,7 @@ export async function upsertBudgetItemInDb(userId: string, item: BudgetItem): Pr
     })
     .onConflictDoUpdate({
       target: schema.budgetItems.id,
+      setWhere: eq(schema.budgetItems.userId, userId),
       set: {
         monthId,
         kind,
@@ -332,6 +335,39 @@ export async function upsertBudgetItemInDb(userId: string, item: BudgetItem): Pr
     });
 
   return { ...item, id };
+}
+
+/**
+ * Fast single-row update specifically for Transfer Checklist checkboxes.
+ * Avoids full upsert + installment lookup round-trips.
+ */
+export async function toggleBudgetItemTransferredInDb(
+  userId: string,
+  itemId: string,
+  isTransferred: boolean
+): Promise<{ id: string; isTransferred: boolean; transferredAt: string | null } | null> {
+  const db = getDb();
+  const now = new Date();
+  const rows = await db
+    .update(schema.budgetItems)
+    .set({
+      isTransferred,
+      transferredAt: isTransferred ? now : null,
+      updatedAt: now,
+    })
+    .where(and(eq(schema.budgetItems.id, itemId), eq(schema.budgetItems.userId, userId)))
+    .returning({
+      id: schema.budgetItems.id,
+      isTransferred: schema.budgetItems.isTransferred,
+      transferredAt: schema.budgetItems.transferredAt,
+    });
+  const row = rows[0];
+  if (!row) return null;
+  return {
+    id: row.id,
+    isTransferred: row.isTransferred,
+    transferredAt: row.transferredAt ? row.transferredAt.toISOString() : null,
+  };
 }
 
 export async function deleteBudgetItemInDb(userId: string, itemId: string): Promise<void> {
@@ -371,6 +407,7 @@ export async function upsertTransactionInDb(userId: string, tx: Transaction): Pr
     })
     .onConflictDoUpdate({
       target: schema.transactions.id,
+      setWhere: eq(schema.transactions.userId, userId),
       set: {
         monthId,
         type: tx.type,

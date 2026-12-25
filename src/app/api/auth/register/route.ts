@@ -4,6 +4,7 @@ import { eq } from "drizzle-orm";
 import { z } from "zod";
 import { getDb, isDatabaseConfigured, schema } from "@/db";
 import { createSession, hashPassword, setSessionCookie } from "@/lib/auth";
+import { checkRateLimit, getClientIp } from "@/lib/rate-limit";
 
 const RegisterSchema = z.object({
   username: z.string().trim().min(3).max(40).optional(),
@@ -17,6 +18,15 @@ export async function POST(req: Request) {
     return NextResponse.json(
       { error: "ยังไม่ได้ตั้งค่า DATABASE_URL ใน .env.local" },
       { status: 503 }
+    );
+  }
+
+  const ip = getClientIp(req);
+  const rl = checkRateLimit(`register:${ip}`, 5, 60_000);
+  if (!rl.allowed) {
+    return NextResponse.json(
+      { error: "สมัครสมาชิกถี่เกินไป กรุณารอสักครู่" },
+      { status: 429, headers: { "Retry-After": String(rl.retryAfterSeconds) } }
     );
   }
 

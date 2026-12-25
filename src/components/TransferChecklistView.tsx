@@ -176,7 +176,7 @@ export function TransferChecklistView({
                       type="button"
                       onClick={() => void onToggleTransferred(entry.item.id)}
                       className={cn(
-                        "flex w-full items-center justify-between gap-3 rounded-[4px] border px-3 py-2.5 text-left transition-colors cursor-pointer",
+                        "flex w-full items-center justify-between gap-3 rounded-[4px] border px-3 py-2.5 text-left transition-all active:scale-[0.99] cursor-pointer",
                         checked
                           ? "border-[#badcd0] bg-[#e8f5f0] text-[#1b634b]"
                           : "border-[#d8e0e8] bg-[#e9eef3] text-[#162433] hover:border-[#1b7fb3] hover:bg-white"

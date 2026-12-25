@@ -58,7 +58,11 @@ export function generateUUID(): string {
 }
 
 export function escapeCsvCell(value: unknown): string {
-  const str = String(value ?? "");
+  let str = String(value ?? "");
+  // Prevent CSV formula injection in Excel / Google Sheets
+  if (/^[=+\-@\t\r]/.test(str)) {
+    str = `'${str}`;
+  }
   if (/[",\n\r]/.test(str)) {
     return `"${str.replace(/"/g, '""')}"`;
   }

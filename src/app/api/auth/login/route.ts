@@ -3,6 +3,7 @@ import { eq, or } from "drizzle-orm";
 import { z } from "zod";
 import { getDb, isDatabaseConfigured, schema } from "@/db";
 import { createSession, setSessionCookie, verifyPassword } from "@/lib/auth";
+import { checkRateLimit, getClientIp } from "@/lib/rate-limit";
 
 const LoginSchema = z.object({
   username: z.string().trim().min(1, "กรุณากรอกชื่อผู้ใช้หรืออีเมล").optional(),
@@ -36,6 +37,15 @@ export async function POST(req: Request) {
   const identifierRaw = (parsed.data.username ?? parsed.data.email ?? "").trim();
   if (!identifierRaw) {
     return NextResponse.json({ error: "กรุณากรอกชื่อผู้ใช้หรืออีเมล" }, { status: 400 });
+  }
+
+  const ip = getClientIp(req);
+  const rl = checkRateLimit(`login:${ip}:${identifierRaw.toLowerCase()}`, 10, 60_000);
+  if (!rl.allowed) {
+    return NextResponse.json(
+      { error: "พยายามเข้าสู่ระบบถี่เกินไป กรุณารอสักครู่" },
+      { status: 429, headers: { "Retry-After": String(rl.retryAfterSeconds) } }
+    );
   }
 
   const identifierLower = identifierRaw.toLowerCase();
