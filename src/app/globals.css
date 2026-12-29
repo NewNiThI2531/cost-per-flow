@@ -57,6 +57,80 @@ textarea {
   scrollbar-width: none;
 }
 
+/* FlowX Animated Login Keyframes (GPU-accelerated) */
+@keyframes flowx-orb-a {
+  0%, 100% { transform: translate3d(0, 0, 0) scale(1); }
+  50% { transform: translate3d(28px, -22px, 0) scale(1.08); }
+}
+
+@keyframes flowx-orb-b {
+  0%, 100% { transform: translate3d(0, 0, 0) scale(1); }
+  50% { transform: translate3d(-24px, 26px, 0) scale(1.06); }
+}
+
+@keyframes flowx-enter {
+  from { opacity: 0; transform: translate3d(0, 14px, 0) scale(0.985); }
+  to { opacity: 1; transform: translate3d(0, 0, 0) scale(1); }
+}
+
+@keyframes flowx-shake {
+  0%, 100% { transform: translate3d(0, 0, 0); }
+  20% { transform: translate3d(-6px, 0, 0); }
+  40% { transform: translate3d(6px, 0, 0); }
+  60% { transform: translate3d(-4px, 0, 0); }
+  80% { transform: translate3d(4px, 0, 0); }
+}
+
+@keyframes flowx-logo-float {
+  0%, 100% { transform: translate3d(0, 0, 0); }
+  50% { transform: translate3d(0, -3px, 0); }
+}
+
+.animate-flowx-orb-a {
+  animation: flowx-orb-a 12s ease-in-out infinite;
+}
+
+.animate-flowx-orb-b {
+  animation: flowx-orb-b 15s ease-in-out infinite;
+}
+
+.animate-flowx-enter {
+  animation: flowx-enter 420ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.animate-flowx-enter-delay-1 {
+  animation: flowx-enter 420ms cubic-bezier(0.22, 1, 0.36, 1) 70ms both;
+}
+
+.animate-flowx-enter-delay-2 {
+  animation: flowx-enter 420ms cubic-bezier(0.22, 1, 0.36, 1) 140ms both;
+}
+
+.animate-flowx-enter-delay-3 {
+  animation: flowx-enter 420ms cubic-bezier(0.22, 1, 0.36, 1) 210ms both;
+}
+
+.animate-flowx-shake {
+  animation: flowx-shake 360ms cubic-bezier(0.36, 0.07, 0.19, 0.97) both;
+}
+
+.animate-flowx-logo-float {
+  animation: flowx-logo-float 3.6s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-flowx-orb-a,
+  .animate-flowx-orb-b,
+  .animate-flowx-enter,
+  .animate-flowx-enter-delay-1,
+  .animate-flowx-enter-delay-2,
+  .animate-flowx-enter-delay-3,
+  .animate-flowx-shake,
+  .animate-flowx-logo-float {
+    animation: none !important;
+  }
+}
+
 .hero-gradient {
   background: linear-gradient(122deg, #0c1d2c 0%, #133e63 36%, #1c72a3 70%, #583c59 100%);
 }

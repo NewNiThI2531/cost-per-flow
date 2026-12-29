@@ -2,10 +2,10 @@ import type { MetadataRoute } from "next";
 
 export default function manifest(): MetadataRoute.Manifest {
   return {
-    name: "SalaryFlow — วางแผนเงินเดือน & กระแสเงินสด",
-    short_name: "SalaryFlow",
+    name: "FlowX — วางแผนเงินเดือน & กระแสเงินสด",
+    short_name: "FlowX",
     description:
-      "เครื่องมือวางแผนและจัดสรรเงินเดือนแบบ Local-First พร้อมสูตรคำนวณอัตโนมัติ ปฏิทินค่าอาหาร/ทริป และภาพรวม 12 เดือน",
+      "เครื่องมือวางแผนและจัดสรรเงินเดือนส่วนตัว พร้อมสูตรคำนวณอัตโนมัติ เช็กลิสต์การโอน และภาพรวม 12 เดือน",
     start_url: "/",
     display: "standalone",
     background_color: "#e6ebf0",

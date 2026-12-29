@@ -96,7 +96,7 @@ export function AccountsBackupView({
   async function handleExportJsonClick() {
     const json = await onExportJson();
     const stamp = new Date().toISOString().slice(0, 10);
-    downloadTextFile(`salaryflow-backup-${stamp}.json`, json, "application/json;charset=utf-8");
+    downloadTextFile(`flowx-backup-${stamp}.json`, json, "application/json;charset=utf-8");
     onNotify("ส่งออกไฟล์ JSON สำเร็จ", "success");
   }
 

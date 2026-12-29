@@ -3,18 +3,21 @@
 import * as React from "react";
 import {
   BarChart3,
+  CalendarPlus,
   CheckSquare,
   ChevronLeft,
   ChevronRight,
   Download,
+  FileUp,
   LayoutGrid,
   LogOut,
   ReceiptText,
+  Sparkles,
   User,
   WalletCards,
 } from "lucide-react";
 import { useSalaryFlowStore, type AppTab } from "@/store/useSalaryFlowStore";
-import { cn, downloadTextFile, formatMonthLabel } from "@/lib/utils";
+import { cn, downloadTextFile, formatMonthLabel, generateUUID } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { SalaryFlowLogo } from "@/components/SalaryFlowLogo";
 import { LoginScreen } from "@/components/LoginScreen";
@@ -65,6 +68,9 @@ export function SalaryFlowApp() {
     clearToast,
   } = useSalaryFlowStore();
 
+  const [onboardingBusy, setOnboardingBusy] = React.useState(false);
+  const onboardingFileRef = React.useRef<HTMLInputElement>(null);
+
   React.useEffect(() => {
     void hydrate();
   }, [hydrate]);
@@ -72,9 +78,9 @@ export function SalaryFlowApp() {
   if (isLoading || !state) {
     return (
       <div className="min-h-screen flex items-center justify-center bg-[#e6ebf0]">
-        <div className="rounded-[6px] border border-[#d2dbe3] bg-[#f1f4f7] px-6 py-5 text-center space-y-2">
+        <div className="rounded-[8px] border border-[#d2dbe3] bg-[#f1f4f7] px-6 py-5 text-center space-y-2 shadow-sm">
           <div className="mx-auto h-6 w-6 animate-spin rounded-full border-2 border-[#1b7fb3] border-t-transparent" />
-          <p className="text-sm font-medium text-[#162433]">กำลังโหลดข้อมูล SalaryFlow...</p>
+          <p className="text-sm font-medium text-[#162433]">กำลังโหลดข้อมูล FlowX...</p>
           {error && <p className="text-xs text-[#8e4159]">{error}</p>}
         </div>
       </div>
@@ -107,11 +113,65 @@ export function SalaryFlowApp() {
   async function handleQuickExportJson() {
     const json = await exportJson();
     downloadTextFile(
-      `salaryflow-backup-${new Date().toISOString().slice(0, 10)}.json`,
+      `flowx-backup-${new Date().toISOString().slice(0, 10)}.json`,
       json,
       "application/json;charset=utf-8"
     );
     showToast("ส่งออก JSON สำเร็จ", "success");
+  }
+
+  async function handleStartBlankMonths(count: 1 | 12) {
+    setOnboardingBusy(true);
+    try {
+      const now = new Date();
+      const year = now.getFullYear();
+      const currentMonthNum = now.getMonth() + 1;
+      const targetYearMonths: string[] =
+        count === 1
+          ? [`${year}-${String(currentMonthNum).padStart(2, "0")}`]
+          : Array.from({ length: 12 }, (_, idx) => `${year}-${String(idx + 1).padStart(2, "0")}`);
+
+      for (const ym of targetYearMonths) {
+        await saveMonth({
+          id: generateUUID(),
+          yearMonth: ym,
+          grossIncome: 0,
+          extraIncome: 0,
+          pvdRatePct: 0,
+          ssoRatePct: 5,
+          ssoCap: 750,
+          enableSso: true,
+          note: "",
+        });
+      }
+      const focusYm = `${year}-${String(currentMonthNum).padStart(2, "0")}`;
+      await setActiveYearMonth(focusYm);
+      showToast(
+        count === 1
+          ? "สร้างแผนเดือนปัจจุบันเปล่าเรียบร้อย เริ่มกรอกข้อมูลได้เลย!"
+          : `สร้างโครงเปล่าทั้งปี ${year} (12 เดือน) เรียบร้อยแล้ว!`,
+        "success"
+      );
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : "ไม่สามารถสร้างแผนเริ่มต้นได้", "error");
+    } finally {
+      setOnboardingBusy(false);
+    }
+  }
+
+  async function handleOnboardingImportFile(e: React.ChangeEvent<HTMLInputElement>) {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    setOnboardingBusy(true);
+    try {
+      const raw = await file.text();
+      await importJson(raw);
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : "นำเข้าไฟล์ JSON ไม่สำเร็จ", "error");
+    } finally {
+      setOnboardingBusy(false);
+      e.target.value = "";
+    }
   }
 
   return (
@@ -125,10 +185,10 @@ export function SalaryFlowApp() {
               <SalaryFlowLogo size={30} />
               <div className="leading-tight min-w-0 hidden xs:block sm:block">
                 <p className="text-sm font-bold tracking-tight text-[#0c1d2c] truncate">
-                  SalaryFlow
+                  FlowX
                 </p>
                 <p className="text-[10px] text-[#526477] hidden lg:block">
-                  Local-First · DB-Ready Budget Engine
+                  Personal Monthly Budget Engine
                 </p>
               </div>
             </div>
@@ -254,16 +314,94 @@ export function SalaryFlowApp() {
         )}
 
         {activeTab === "plan" && !activeMonth && (
-          <div className="rounded-[6px] border border-[#d2dbe3] bg-[#f1f4f7] p-8 text-center space-y-3">
-            <h2 className="text-base font-semibold text-[#162433]">
-              ยังไม่มีข้อมูลเดือนในฐานข้อมูลคลาวด์
-            </h2>
-            <p className="text-xs text-[#526477]">
-              ไปที่แท็บ บัญชี & สำรองข้อมูล เพื่อย้ายข้อมูลจากเครื่องนี้หรือไฟล์ Excel/JSON เข้าสู่ Postgres
-            </p>
-            <Button size="sm" onClick={() => setActiveTab("accounts")}>
-              ไปที่บัญชี & สำรองข้อมูล
-            </Button>
+          <div className="mx-auto max-w-2xl space-y-4">
+            <div className="hero-gradient rounded-[10px] p-5 sm:p-6 text-white shadow-sm">
+              <div className="flex items-center gap-2.5">
+                <Sparkles className="h-5 w-5 text-[#7de0be] shrink-0" />
+                <h2 className="text-base sm:text-lg font-bold tracking-tight">
+                  ยินดีต้อนรับสู่ FlowX{authUser ? ` · ${authUser.displayName || authUser.username}` : ""}
+                </h2>
+              </div>
+              <p className="mt-1.5 text-xs sm:text-sm text-white/80 leading-relaxed">
+                พื้นที่วางแผนการเงินของคุณยังว่างอยู่ ข้อมูลทั้งหมดแยกเป็นส่วนตัวเฉพาะบัญชีนี้ — เลือกวิธีเริ่มต้นที่สะดวกได้เลยครับ
+              </p>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+              {/* Option 1: Start Blank & Fill Manually */}
+              <div className="rounded-[8px] border border-[#c9d4de] bg-white p-5 flex flex-col justify-between gap-4 shadow-xs">
+                <div className="space-y-1.5">
+                  <div className="inline-flex h-9 w-9 items-center justify-center rounded-[6px] bg-[#e1f0f8] text-[#1b7fb3]">
+                    <CalendarPlus className="h-5 w-5" />
+                  </div>
+                  <h3 className="text-sm font-bold text-[#162433]">
+                    เริ่มกรอกข้อมูลเอง (เดือนเปล่า)
+                  </h3>
+                  <p className="text-xs text-[#526477] leading-relaxed">
+                    สร้างแผนเดือนว่างๆ เพื่อกรอกเงินเดือน รายการค่าใช้จ่าย และบัญชีโอนของคุณเองตั้งแต่ต้น
+                  </p>
+                </div>
+                <div className="space-y-2">
+                  <Button
+                    className="w-full h-10"
+                    disabled={onboardingBusy}
+                    onClick={() => void handleStartBlankMonths(1)}
+                  >
+                    <CalendarPlus className="h-4 w-4" />
+                    {onboardingBusy ? "กำลังสร้างแผน..." : "สร้างเดือนปัจจุบัน (1 เดือน)"}
+                  </Button>
+                  <Button
+                    variant="outline"
+                    className="w-full h-9 text-xs"
+                    disabled={onboardingBusy}
+                    onClick={() => void handleStartBlankMonths(12)}
+                  >
+                    สร้างโครงเปล่าทั้งปี (12 เดือน)
+                  </Button>
+                </div>
+              </div>
+
+              {/* Option 2: Import JSON */}
+              <div className="rounded-[8px] border border-[#c9d4de] bg-white p-5 flex flex-col justify-between gap-4 shadow-xs">
+                <div className="space-y-1.5">
+                  <div className="inline-flex h-9 w-9 items-center justify-center rounded-[6px] bg-[#f5e6eb] text-[#b55d78]">
+                    <FileUp className="h-5 w-5" />
+                  </div>
+                  <h3 className="text-sm font-bold text-[#162433]">
+                    นำเข้าข้อมูลจากไฟล์ JSON
+                  </h3>
+                  <p className="text-xs text-[#526477] leading-relaxed">
+                    มีไฟล์สำรองข้อมูล `.json` อยู่แล้ว? อัปโหลดเข้าบัญชีของคุณได้ทันที (ไม่กระทบข้อมูลบัญชีอื่น)
+                  </p>
+                </div>
+                <div className="space-y-2">
+                  <input
+                    ref={onboardingFileRef}
+                    type="file"
+                    accept=".json,application/json"
+                    onChange={(e) => void handleOnboardingImportFile(e)}
+                    className="hidden"
+                  />
+                  <Button
+                    variant="secondary"
+                    className="w-full h-10"
+                    disabled={onboardingBusy}
+                    onClick={() => onboardingFileRef.current?.click()}
+                  >
+                    <FileUp className="h-4 w-4" />
+                    {onboardingBusy ? "กำลังนำเข้า..." : "เลือกไฟล์ JSON เพื่อนำเข้า"}
+                  </Button>
+                  <Button
+                    variant="outline"
+                    className="w-full h-9 text-xs"
+                    disabled={onboardingBusy}
+                    onClick={() => setActiveTab("accounts")}
+                  >
+                    ไปหน้าจัดการบัญชี & สำรองข้อมูล
+                  </Button>
+                </div>
+              </div>
+            </div>
           </div>
         )}
 

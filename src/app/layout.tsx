@@ -2,13 +2,13 @@ import type { Metadata, Viewport } from "next";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: "SalaryFlow — วางแผนเงินเดือน & กระแสเงินสด",
+  title: "FlowX — วางแผนเงินเดือน & กระแสเงินสด",
   description:
-    "เครื่องมือวางแผนและจัดสรรเงินเดือนแบบ Local-First พร้อมสูตรคำนวณอัตโนมัติ ปฏิทินค่าอาหาร/ทริป และภาพรวม 12 เดือน",
-  applicationName: "SalaryFlow",
+    "เครื่องมือวางแผนและจัดสรรเงินเดือนส่วนตัว พร้อมสูตรคำนวณอัตโนมัติ เช็กลิสต์การโอน และภาพรวม 12 เดือน",
+  applicationName: "FlowX",
   appleWebApp: {
     capable: true,
-    title: "SalaryFlow",
+    title: "FlowX",
     statusBarStyle: "default",
   },
 };

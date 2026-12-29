@@ -19,7 +19,7 @@ export function SalaryFlowLogo({ size = 32, className }: SalaryFlowLogoProps) {
       xmlns="http://www.w3.org/2000/svg"
       className={cn("shrink-0", className)}
       role="img"
-      aria-label="SalaryFlow logo"
+      aria-label="FlowX logo"
     >
       <defs>
         <linearGradient
